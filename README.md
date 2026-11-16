@@ -14,7 +14,10 @@ No NumPy / PyTorch in `src/` — only the Python standard library (plus matplotl
 
 ## Tutorial
 
-Video walkthrough: [Linear regression (YouTube)](https://www.youtube.com/watch?v=3dhcmeOTZ_Q)
+Video walkthroughs:
+
+- [Linear regression — part 1 (YouTube)](https://www.youtube.com/watch?v=3dhcmeOTZ_Q)
+- [Linear regression — part 2 (YouTube)](https://www.youtube.com/watch?v=gPfgB4ew3RY)
 
 ## Setup
 
