@@ -12,6 +12,10 @@ X (n_samples, n_features), y
 
 No NumPy / PyTorch in `src/` — only the Python standard library (plus matplotlib for plots).
 
+## Tutorial
+
+Video walkthrough: [Linear regression (YouTube)](https://www.youtube.com/watch?v=3dhcmeOTZ_Q)
+
 ## Setup
 
 ```bash
