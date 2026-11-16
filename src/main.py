@@ -1,8 +1,8 @@
-"""CLI entry point.
+"""CLI entry point — command-line မှ ခေါ်သည့် အဓိက ဖိုင်။
 
-subcommands:
-  data  → generate / save synthetic regression CSV
-  run   → fit model and write plots + metrics
+subcommand များ —
+  data  → synthetic regression ဒေတာ ထုတ် / သိမ်း
+  run   → linear regression fit လုပ်ပြီး ပုံ + metrics ရေး
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from visualize import plot_fit, plot_loss, plot_residuals
 
 
 def cmd_data(args: argparse.Namespace) -> None:
+    """`data` command — regression dataset ထုတ်ပြီး CSV သိမ်းသည်။"""
     features, targets, weights, bias = ensure_dataset(force=args.force, seed=args.seed)
     path = Path(__file__).resolve().parents[1] / "dataset" / "regression.csv"
 
@@ -28,6 +29,7 @@ def cmd_data(args: argparse.Namespace) -> None:
 
 
 def cmd_run(args: argparse.Namespace) -> None:
+    """`run` command — fit လုပ်ပြီး output/ သို့ ရလဒ်ရေးသည်။"""
     features, targets, true_weights, true_bias = ensure_dataset(
         force=False, seed=args.seed
     )
@@ -48,6 +50,7 @@ def cmd_run(args: argparse.Namespace) -> None:
     result_path = OUTPUT_DIR / "result.json"
     metrics_path = OUTPUT_DIR / "metrics.json"
 
+    # scatter + fit မျဉ်း (+ စစ်မှန် မျဉ်း)
     plot_fit(
         features,
         targets,
@@ -58,9 +61,12 @@ def cmd_run(args: argparse.Namespace) -> None:
         true_weights=true_weights,
         true_bias=true_bias,
     )
+    # MSE vs epoch
     plot_loss(model.history_, loss_path)
+    # residual scatter
     plot_residuals(features, targets, predictions, residuals_path)
 
+    # ရလဒ်အပြည့်အစုံကို JSON အဖြစ် သိမ်း
     result = {
         "weights": model.weights,
         "bias": model.bias,
@@ -75,6 +81,7 @@ def cmd_run(args: argparse.Namespace) -> None:
     }
     result_path.write_text(json.dumps(result, indent=2) + "\n")
 
+    # အကျဉ်းချုပ် ကိန်းဂဏန်းများ
     metrics = {
         "n_samples": len(features),
         "n_features": len(features[0]),
@@ -105,6 +112,11 @@ def cmd_run(args: argparse.Namespace) -> None:
 
 
 def build_cmd_parser() -> argparse.ArgumentParser:
+    """argparse subcommands တည်ဆောက်သည်။
+
+    set_defaults(func=...) ဖြင့် subcommand တိုင်းကို handler ချိတ်သည်။
+    ဥပမာ — `data` ရွေးလျှင် args.func = cmd_data
+    """
     parser = argparse.ArgumentParser(
         description="Pure-Python linear regression experiment"
     )
@@ -128,6 +140,7 @@ def build_cmd_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    # ၁) parser တည်ဆောက်  ၂) argv ဖတ်  ၃) ရွေးထားသော handler ကို ခေါ်
     parser = build_cmd_parser()
     args = parser.parse_args()
     args.func(args)

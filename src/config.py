@@ -1,22 +1,24 @@
-"""Project-wide defaults (same role as JS `config.js`)."""
+"""ပရောဂျက်တစ်ခုလုံး သုံးသော မူရင်းတန်ဖိုးများ (JS `config.js` နှင့် ဆင်တူ)။"""
 
 from pathlib import Path
 
+# __file__ = ဤဖိုင်၏ လမ်းကြောင်း
+# parents[1] = src/ မှ တစ်ဆင့်အပေါ်တက် → project root
 ROOT = Path(__file__).resolve().parents[1]
-DATASET_DIR = ROOT / "dataset"
-OUTPUT_DIR = ROOT / "output"
+DATASET_DIR = ROOT / "dataset"  # regression.csv + true_params.csv ထားသော ဖိုလ်ဒါ
+OUTPUT_DIR = ROOT / "output"  # ပုံများ + result.json ထားသော ဖိုလ်ဒါ
 
-# --- Synthetic regression data ---
-N_SAMPLES = 200
-N_FEATURES = 1  # 1D → easy scatter + fit-line plots
-TRUE_WEIGHTS = [2.5]  # y = 2.5 * x + bias + noise
-TRUE_BIAS = -1.0
-NOISE_STD = 1.5
-X_LOW = -5.0
-X_HIGH = 5.0
-SEED = 42
+# --- Synthetic regression ဒေတာ မူရင်းများ (dataset.py သုံး) ---
+N_SAMPLES = 200  # နမူနာအရေအတွက် (အတန်း)
+N_FEATURES = 1  # feature အရေအတွက် — [x0] (1D → မျဉ်းဆွဲရလွယ်)
+TRUE_WEIGHTS = [2.5]  # စစ်မှန် မျဉ်း — y = 2.5 * x + bias + noise
+TRUE_BIAS = -1.0  # စစ်မှန် intercept (b)
+NOISE_STD = 1.5  # y ပေါ်တွင် Normal noise အရွယ် (ကြီးလေ → ပိုပျံ့)
+X_LOW = -5.0  # x ထုတ်သည့် အနိမ့်ဆုံး
+X_HIGH = 5.0  # x ထုတ်သည့် အမြင့်ဆုံး
+SEED = 42  # ကျပန်းထုတ်ခြင်း ထပ်တူရအောင်
 
-# --- Gradient-descent hyperparameters ---
-LEARNING_RATE = 0.05
-N_EPOCHS = 200
-TOL = 1e-6  # stop early when |Δloss| < tol
+# --- Gradient descent မူရင်းများ (linear_regression.py / main.py သုံး) ---
+LEARNING_RATE = 0.05  # ခြေလှမ်းအရွယ် — ကြီးလေ → မြန် / မတည်ငြိမ်နိုင်
+N_EPOCHS = 200  # epoch အများဆုံး (မပြီးသေးလျှင်ပင် ရပ်)
+TOL = 1e-6  # |Δloss| ဤအောက်ရောက်ရင် early stop
