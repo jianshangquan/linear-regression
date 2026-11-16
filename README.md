@@ -37,8 +37,8 @@ Writes `dataset/regression.csv` + `dataset/true_params.csv` (synthetic 1D line +
 
 ```bash
 make run
-make run LR=0.01 EPOCHS=500 SEED=0
-# or: python3 src/main.py run --lr 0.05 --epochs 200
+make run LEARNING_RATE=0.01 EPOCHS=500 SEED=0
+# or: python3 src/main.py run --learning-rate 0.05 --epochs 200
 ```
 
 Writes:

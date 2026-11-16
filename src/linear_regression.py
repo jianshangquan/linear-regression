@@ -1,14 +1,14 @@
 """Pure Python list များဖြင့် Linear Regression (NumPy / PyTorch မသုံး)။
 
 မော်ဒယ် —
-  ŷ = w · x + b
+  prediction = weight · feature + bias
 
 Loss (MSE) —
-  L = (1/n) Σ (ŷ_i − y_i)²
+  loss = (1/sample_count) Σ (prediction_i − target_i)²
 
 epoch တိုင်း အပ်ဒိတ် —
-  w ← w − lr * ∂L/∂w
-  b ← b − lr * ∂L/∂b
+  weights ← weights − learning_rate * ∂loss/∂weights
+  bias    ← bias    − learning_rate * ∂loss/∂bias
 
 Batch gradient descent —
   ဒေတာအားလုံးကို တစ်ခါတည်း သုံးပြီး gradient တွက် (SGD မဟုတ်)။
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 
 class LinearRegression:
-    """ŷ = w·x + b ကို MSE gradient descent ဖြင့် သင်ယူသည်။"""
+    """prediction = weight·feature + bias ကို MSE gradient descent ဖြင့် သင်ယူသည်။"""
 
     def __init__(
         self,
@@ -33,31 +33,36 @@ class LinearRegression:
         if n_epochs < 1:
             raise ValueError("n_epochs must be >= 1")
 
-        self.learning_rate = learning_rate  # ခြေလှမ်းအရွယ် (lr)
+        self.learning_rate = learning_rate  # ခြေလှမ်းအရွယ်
         self.n_epochs = n_epochs  # epoch အများဆုံး
         self.tolerance = tolerance  # loss မပြောင်းသလောက်ရင် ရပ်
         self.seed = seed  # အနာဂတ် random init အတွက် သိမ်း
 
         # fit() ပြီးမှ ပြည့်မည်
-        self.weights: list[float] | None = None  # သင်ယူပြီး w
-        self.bias: float | None = None  # သင်ယူပြီး b
+        self.weights: list[float] | None = None  # သင်ယူပြီး weights
+        self.bias: float | None = None  # သင်ယူပြီး bias
         self.history_: list[float] = []  # epoch တိုင်း၏ MSE
         self.n_epochs_: int = 0  # အမှန်တကယ် လုပ်ခဲ့သော epoch
         self.mse_: float | None = None  # နောက်ဆုံး MSE
         self.r2_: float | None = None  # နောက်ဆုံး R² (1 = ပြီးပြည့်)
 
-    def _dot(self, a: list[float], b: list[float]) -> float:
-        """Dot product — a₀b₀ + a₁b₁ + … (JS: a.reduce((s,x,i)=>s+x*b[i],0))။"""
+    def _dot_product(self, vector_a: list[float], vector_b: list[float]) -> float:
+        """Dot product — a₀b₀ + a₁b₁ + …။"""
         total = 0.0
-        for i in range(len(a)):
-            total += a[i] * b[i]
+        for element_index in range(len(vector_a)):
+            total += vector_a[element_index] * vector_b[element_index]
         return total
 
-    def _predict_one(self, features: list[float], weights: list[float], bias: float) -> float:
-        """အမှတ်တစ်ခုအတွက် ŷ = w·x + b။"""
-        return self._dot(weights, features) + bias
+    def _predict_one(
+        self,
+        feature_vector: list[float],
+        weights: list[float],
+        bias: float,
+    ) -> float:
+        """အမှတ်တစ်ခုအတွက် prediction = weight·feature + bias။"""
+        return self._dot_product(weights, feature_vector) + bias
 
-    def _mse(
+    def _mean_squared_error(
         self,
         features: list[list[float]],
         targets: list[float],
@@ -65,36 +70,39 @@ class LinearRegression:
         bias: float,
     ) -> float:
         """Mean Squared Error — အမှား² ၏ ပျမ်းမျှ။"""
-        n = len(targets)
-        total = 0.0
-        for i in range(n):
-            err = self._predict_one(features[i], weights, bias) - targets[i]
-            total += err * err
-        return total / n
+        sample_count = len(targets)
+        total_squared_error = 0.0
+        for sample_index in range(sample_count):
+            prediction_error = (
+                self._predict_one(features[sample_index], weights, bias)
+                - targets[sample_index]
+            )
+            total_squared_error += prediction_error * prediction_error
+        return total_squared_error / sample_count
 
-    def _r2(
+    def _r_squared(
         self,
         features: list[list[float]],
         targets: list[float],
         weights: list[float],
         bias: float,
     ) -> float:
-        """R² = 1 − SS_res/SS_tot — မော်ဒယ်က mean ထက် ဘယ်လောက် ပိုကောင်းသလဲ။
+        """R² = 1 − residual_sum_of_squares / total_sum_of_squares။
 
         1.0 နီး → မျဉ်းက ဒေတာကို ကောင်းကောင်း ဖော်ပြ
-        0.0 နီး → mean y ခန့်မှန်းသလောက်သာ
+        0.0 နီး → mean target ခန့်မှန်းသလောက်သာ
         """
-        n = len(targets)
-        mean_y = sum(targets) / n
-        ss_tot = 0.0  # စုစုပေါင်း ကွဲပြားမှု (mean မှ)
-        ss_res = 0.0  # ကျန်အမှား (prediction မှ)
-        for i in range(n):
-            pred = self._predict_one(features[i], weights, bias)
-            ss_res += (targets[i] - pred) ** 2
-            ss_tot += (targets[i] - mean_y) ** 2
-        if ss_tot == 0.0:
-            return 1.0 if ss_res == 0.0 else 0.0
-        return 1.0 - (ss_res / ss_tot)
+        sample_count = len(targets)
+        mean_target = sum(targets) / sample_count
+        total_sum_of_squares = 0.0  # စုစုပေါင်း ကွဲပြားမှု (mean မှ)
+        residual_sum_of_squares = 0.0  # ကျန်အမှား (prediction မှ)
+        for sample_index in range(sample_count):
+            prediction = self._predict_one(features[sample_index], weights, bias)
+            residual_sum_of_squares += (targets[sample_index] - prediction) ** 2
+            total_sum_of_squares += (targets[sample_index] - mean_target) ** 2
+        if total_sum_of_squares == 0.0:
+            return 1.0 if residual_sum_of_squares == 0.0 else 0.0
+        return 1.0 - (residual_sum_of_squares / total_sum_of_squares)
 
     def _gradients(
         self,
@@ -103,89 +111,113 @@ class LinearRegression:
         weights: list[float],
         bias: float,
     ) -> tuple[list[float], float]:
-        """MSE အတွက် ∂L/∂w နှင့် ∂L/∂b (batch ပျမ်းမျှ)။
+        """MSE အတွက် ∂loss/∂weights နှင့် ∂loss/∂bias (batch ပျမ်းမျှ)။
 
-        ∂L/∂w_j = (2/n) Σ (ŷ − y) * x_j
-        ∂L/∂b   = (2/n) Σ (ŷ − y)
+        ∂loss/∂weight_j = (2/sample_count) Σ (prediction − target) * feature_j
+        ∂loss/∂bias     = (2/sample_count) Σ (prediction − target)
         """
-        n = len(targets)
+        sample_count = len(targets)
         n_features = len(weights)
-        grad_w = [0.0] * n_features
-        grad_b = 0.0
+        weight_gradients = [0.0] * n_features
+        bias_gradient = 0.0
 
-        for i in range(n):
-            # ŷ − y = အမှား (အပေါင်း = ခန့်မှန်းပိုများ)
-            err = self._predict_one(features[i], weights, bias) - targets[i]
-            for j in range(n_features):
-                grad_w[j] += (2.0 / n) * err * features[i][j]
-            grad_b += (2.0 / n) * err
+        for sample_index in range(sample_count):
+            # prediction − target = အမှား (အပေါင်း = ခန့်မှန်းပိုများ)
+            prediction_error = (
+                self._predict_one(features[sample_index], weights, bias)
+                - targets[sample_index]
+            )
+            for feature_index in range(n_features):
+                weight_gradients[feature_index] += (
+                    (2.0 / sample_count)
+                    * prediction_error
+                    * features[sample_index][feature_index]
+                )
+            bias_gradient += (2.0 / sample_count) * prediction_error
 
-        return grad_w, grad_b
+        return weight_gradients, bias_gradient
 
     def fit(
         self,
         features: list[list[float]],
         targets: list[float],
     ) -> "LinearRegression":
-        """features/targets ပေါ်တွင် gradient descent ထပ်လုပ်ပြီး w, b သိမ်းသည်။"""
+        """features/targets ပေါ်တွင် gradient descent ထပ်လုပ်ပြီး weights, bias သိမ်းသည်။"""
         if not features or not targets:
             raise ValueError("features and targets must be non-empty")
         if len(features) != len(targets):
             raise ValueError("features and targets must have the same length")
 
         n_features = len(features[0])
-        for row in features:
-            if len(row) != n_features:
+        for feature_row in features:
+            if len(feature_row) != n_features:
                 raise ValueError("all feature rows must have the same length")
 
         # float list အဖြစ် ကော်ပီယူ
-        clean_x: list[list[float]] = [[float(v) for v in row] for row in features]
-        clean_y: list[float] = [float(v) for v in targets]
+        cleaned_features: list[list[float]] = [
+            [float(value) for value in feature_row] for feature_row in features
+        ]
+        cleaned_targets: list[float] = [float(value) for value in targets]
 
         # သုညမှ စတင် (deterministic)
         weights = [0.0] * n_features
         bias = 0.0
         self.history_ = []
-        prev_loss = None
+        previous_loss = None
+        loss = 0.0
 
         for epoch in range(1, self.n_epochs + 1):
             # ၁) gradient တွက်
-            grad_w, grad_b = self._gradients(clean_x, clean_y, weights, bias)
-            # ၂) ဆင်းသက်သော ဦးတည်သို့ ရွှေ့ (minus lr * grad)
-            for j in range(n_features):
-                weights[j] -= self.learning_rate * grad_w[j]
-            bias -= self.learning_rate * grad_b
+            weight_gradients, bias_gradient = self._gradients(
+                cleaned_features, cleaned_targets, weights, bias
+            )
+            # ၂) ဆင်းသက်သော ဦးတည်သို့ ရွှေ့ (minus learning_rate * gradient)
+            for feature_index in range(n_features):
+                weights[feature_index] -= (
+                    self.learning_rate * weight_gradients[feature_index]
+                )
+            bias -= self.learning_rate * bias_gradient
 
             # ၃) loss မှတ်၊ early stop စစ်
-            loss = self._mse(clean_x, clean_y, weights, bias)
+            loss = self._mean_squared_error(
+                cleaned_features, cleaned_targets, weights, bias
+            )
             self.history_.append(loss)
             self.n_epochs_ = epoch
 
-            if prev_loss is not None and abs(prev_loss - loss) < self.tolerance:
+            if previous_loss is not None and abs(previous_loss - loss) < self.tolerance:
                 break  # loss မပြောင်းတော့ → ရပ်
-            prev_loss = loss
+            previous_loss = loss
 
         self.weights = weights
         self.bias = bias
         self.mse_ = float(loss)
-        self.r2_ = float(self._r2(clean_x, clean_y, weights, bias))
-        return self  # chaining — model.fit(X, y).predict(X)
+        self.r2_ = float(
+            self._r_squared(cleaned_features, cleaned_targets, weights, bias)
+        )
+        return self  # chaining — model.fit(features, targets).predict(features)
 
     def predict(self, features: list[list[float]]) -> list[float]:
-        """သင်ယူပြီးသား w, b ဖြင့် ŷ သာ ပြန်တွက် (ထပ်မ update)။"""
+        """သင်ယူပြီးသား weights, bias ဖြင့် prediction သာ ပြန်တွက် (ထပ်မ update)။"""
         if self.weights is None or self.bias is None:
             raise RuntimeError("Call fit() before predict()")
 
-        preds: list[float] = []
-        for row in features:
-            clean = [float(v) for v in row]
-            preds.append(self._predict_one(clean, self.weights, self.bias))
-        return preds
+        predictions: list[float] = []
+        for feature_row in features:
+            cleaned_feature_row = [float(value) for value in feature_row]
+            predictions.append(
+                self._predict_one(cleaned_feature_row, self.weights, self.bias)
+            )
+        return predictions
 
     def score(self, features: list[list[float]], targets: list[float]) -> float:
         """ပေးထားသော set ပေါ်တွင် R² တွက်သည် (fit ပြီးမှ)။"""
         if self.weights is None or self.bias is None:
             raise RuntimeError("Call fit() before score()")
-        clean_x = [[float(v) for v in row] for row in features]
-        clean_y = [float(v) for v in targets]
-        return self._r2(clean_x, clean_y, self.weights, self.bias)
+        cleaned_features = [
+            [float(value) for value in feature_row] for feature_row in features
+        ]
+        cleaned_targets = [float(value) for value in targets]
+        return self._r_squared(
+            cleaned_features, cleaned_targets, self.weights, self.bias
+        )

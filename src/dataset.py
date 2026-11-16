@@ -5,7 +5,7 @@
   target   = y                    # ဂဏန်းတစ်လုံး
 
 စစ်မှန် မျဉ်း —
-  y = w · x + b + noise
+  y = weight · x + bias + noise
 """
 
 from __future__ import annotations
@@ -16,18 +16,18 @@ from pathlib import Path
 
 from config import (
     DATASET_DIR,
+    FEATURE_HIGH,
+    FEATURE_LOW,
     N_FEATURES,
     N_SAMPLES,
     NOISE_STD,
     SEED,
     TRUE_BIAS,
     TRUE_WEIGHTS,
-    X_HIGH,
-    X_LOW,
 )
 
-REGRESSION_CSV = "regression.csv"  # features + y
-PARAMS_CSV = "true_params.csv"  # စစ်မှန် w, b (နှိုင်းယှဉ်ရန်)
+REGRESSION_CSV = "regression.csv"  # features + target
+PARAMS_CSV = "true_params.csv"  # စစ်မှန် weights, bias (နှိုင်းယှဉ်ရန်)
 
 
 def generate_regression(
@@ -36,19 +36,19 @@ def generate_regression(
     true_weights: list[float] | None = None,
     true_bias: float = TRUE_BIAS,
     noise_std: float = NOISE_STD,
-    x_low: float = X_LOW,
-    x_high: float = X_HIGH,
+    feature_low: float = FEATURE_LOW,
+    feature_high: float = FEATURE_HIGH,
     seed: int = SEED,
 ) -> tuple[list[list[float]], list[float], list[float], float]:
-    """X ~ Uniform, y = w·x + b + Normal(0, noise_std) ထုတ်သည်။
+    """feature ~ Uniform, target = weight·x + bias + Normal(0, noise_std) ထုတ်သည်။
 
     ပြန်ပေး —
       features     — feature vector များ (အရှည် = n_samples)
-      targets      — y တန်ဖိုးများ
+      targets      — target တန်ဖိုးများ
       true_weights — ဒေတာထုတ်သည့် စစ်မှန် weights
       true_bias    — ဒေတာထုတ်သည့် စစ်မှန် bias
     """
-    rng = random.Random(seed)
+    random_generator = random.Random(seed)
     weights = list(true_weights) if true_weights is not None else list(TRUE_WEIGHTS)
 
     # weight အရေအတွက်ကို n_features နှင့် တူအောင် ဖြည့် / ဖြတ်
@@ -61,29 +61,29 @@ def generate_regression(
     features: list[list[float]] = []
     targets: list[float] = []
 
-    for _ in range(n_samples):
-        # feature တိုင်းကို [x_low, x_high] အတွင်း ကျပန်းရွေး
-        point: list[float] = []
-        for _f in range(n_features):
-            point.append(rng.uniform(x_low, x_high))
+    for _sample_index in range(n_samples):
+        # feature တိုင်းကို [feature_low, feature_high] အတွင်း ကျပန်းရွေး
+        feature_vector: list[float] = []
+        for _feature_index in range(n_features):
+            feature_vector.append(random_generator.uniform(feature_low, feature_high))
 
-        # y = b + Σ (w_i * x_i) + noise
-        y = true_bias
-        for i in range(n_features):
-            y += weights[i] * point[i]
-        y += rng.gauss(0.0, noise_std)  # Normal noise ထည့်
+        # target = bias + Σ (weight_i * feature_i) + noise
+        target_value = true_bias
+        for feature_index in range(n_features):
+            target_value += weights[feature_index] * feature_vector[feature_index]
+        target_value += random_generator.gauss(0.0, noise_std)  # Normal noise ထည့်
 
-        features.append(point)
-        targets.append(y)
+        features.append(feature_vector)
+        targets.append(target_value)
 
     return features, targets, weights, true_bias
 
 
 def _feature_header(n_features: int) -> list[str]:
     """CSV header — x0,x1,... + y။"""
-    cols = [f"x{i}" for i in range(n_features)]
-    cols.append("y")
-    return cols
+    column_names = [f"x{feature_index}" for feature_index in range(n_features)]
+    column_names.append("y")
+    return column_names
 
 
 def save_dataset(
@@ -93,7 +93,7 @@ def save_dataset(
     true_bias: float,
     path: Path | None = None,
 ) -> Path:
-    """features+y → regression.csv၊ စစ်မှန် w/b → true_params.csv။"""
+    """features+target → regression.csv၊ စစ်မှန် weights/bias → true_params.csv။"""
     DATASET_DIR.mkdir(parents=True, exist_ok=True)
     path = path or (DATASET_DIR / REGRESSION_CSV)
     params_path = path.with_name(PARAMS_CSV)
@@ -104,18 +104,20 @@ def save_dataset(
     with path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(_feature_header(n_features))
-        for i in range(len(features)):
-            row = [f"{value:.6f}" for value in features[i]]
-            row.append(f"{targets[i]:.6f}")
-            writer.writerow(row)
+        for sample_index in range(len(features)):
+            data_row = [f"{value:.6f}" for value in features[sample_index]]
+            data_row.append(f"{targets[sample_index]:.6f}")
+            writer.writerow(data_row)
 
     # စစ်မှန် parameters (မော်ဒယ်က ရှာရမည့် ပစ်မှတ်)
     with params_path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
-        header = [f"weight_{i}" for i in range(len(true_weights))] + ["bias"]
+        header = [f"weight_{weight_index}" for weight_index in range(len(true_weights))]
+        header.append("bias")
         writer.writerow(header)
-        row = [f"{w:.6f}" for w in true_weights] + [f"{true_bias:.6f}"]
-        writer.writerow(row)
+        params_row = [f"{weight:.6f}" for weight in true_weights]
+        params_row.append(f"{true_bias:.6f}")
+        writer.writerow(params_row)
 
     return path
 
@@ -139,18 +141,19 @@ def load_dataset(
 
     features: list[list[float]] = []
     targets: list[float] = []
-    for row in rows[1:]:  # header ကျော်
-        features.append([float(v) for v in row[:-1]])  # နောက်ဆုံးကော်လံ မဟုတ်သမျှ = x
-        targets.append(float(row[-1]))  # နောက်ဆုံးကော်လံ = y
+    for data_row in rows[1:]:  # header ကျော်
+        # နောက်ဆုံးကော်လံ မဟုတ်သမျှ = features
+        features.append([float(cell_value) for cell_value in data_row[:-1]])
+        targets.append(float(data_row[-1]))  # နောက်ဆုံးကော်လံ = target
 
     with params_path.open(encoding="utf-8", newline="") as file:
         param_rows = list(csv.reader(file))
     if len(param_rows) < 2:
         raise ValueError(f"Params file is empty: {params_path}")
 
-    values = [float(v) for v in param_rows[1]]
-    true_weights = values[:-1]  # ရှေ့ = weights
-    true_bias = values[-1]  # နောက်ဆုံး = bias
+    param_values = [float(cell_value) for cell_value in param_rows[1]]
+    true_weights = param_values[:-1]  # ရှေ့ = weights
+    true_bias = param_values[-1]  # နောက်ဆုံး = bias
 
     return features, targets, true_weights, true_bias
 
@@ -171,6 +174,6 @@ def ensure_dataset(
     if path.exists() and params_path.exists() and not force:
         return load_dataset(path)
 
-    features, targets, weights, bias = generate_regression(**kwargs)
-    save_dataset(features, targets, weights, bias, path)
-    return features, targets, weights, bias
+    features, targets, true_weights, true_bias = generate_regression(**kwargs)
+    save_dataset(features, targets, true_weights, true_bias, path)
+    return features, targets, true_weights, true_bias

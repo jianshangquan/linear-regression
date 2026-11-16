@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-LR ?= 0.05
+LEARNING_RATE ?= 0.05
 EPOCHS ?= 200
 SEED ?= 42
 
@@ -13,7 +13,7 @@ data:
 	$(PYTHON) src/main.py data --seed $(SEED)
 
 run:
-	$(PYTHON) src/main.py run --lr $(LR) --epochs $(EPOCHS) --seed $(SEED)
+	$(PYTHON) src/main.py run --learning-rate $(LEARNING_RATE) --epochs $(EPOCHS) --seed $(SEED)
 
 notebook:
 	jupyter notebook jupyter-notebook/linear_regression.ipynb

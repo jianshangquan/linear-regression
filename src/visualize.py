@@ -27,55 +27,66 @@ def plot_fit(
     if not features or len(features[0]) < 1:
         raise ValueError("need at least one feature for plotting")
 
-    xs = [row[0] for row in features]
-    ys = list(targets)
+    feature_values = [feature_row[0] for feature_row in features]
+    target_values = list(targets)
 
-    x_min = min(xs)
-    x_max = max(xs)
+    feature_min = min(feature_values)
+    feature_max = max(feature_values)
     # သင်ယူပြီး မျဉ်း၏ အစ/အဆုံး (1D → weight[0] သာ သုံး)
-    line_x = [x_min, x_max]
-    line_y = [weights[0] * x + bias for x in line_x]
+    fit_line_x = [feature_min, feature_max]
+    fit_line_y = [weights[0] * feature_value + bias for feature_value in fit_line_x]
 
-    fig, ax = plt.subplots(figsize=(7, 5))
-    ax.scatter(xs, ys, s=22, alpha=0.7, linewidths=0, label="data", c="#2563eb")
-    ax.plot(line_x, line_y, color="#dc2626", linewidth=2.0, label="fit")
+    figure, axes = plt.subplots(figsize=(7, 5))
+    axes.scatter(
+        feature_values,
+        target_values,
+        s=22,
+        alpha=0.7,
+        linewidths=0,
+        label="data",
+        c="#2563eb",
+    )
+    axes.plot(fit_line_x, fit_line_y, color="#dc2626", linewidth=2.0, label="fit")
 
     # စစ်မှန် မျဉ်း (အစိမ်း အစက်) — မော်ဒယ် ဘယ်လောက် နီးသလဲ မြင်ရန်
     if true_weights is not None and true_bias is not None:
-        true_y = [true_weights[0] * x + true_bias for x in line_x]
-        ax.plot(
-            line_x,
-            true_y,
+        true_line_y = [
+            true_weights[0] * feature_value + true_bias
+            for feature_value in fit_line_x
+        ]
+        axes.plot(
+            fit_line_x,
+            true_line_y,
             color="#16a34a",
             linewidth=1.5,
             linestyle="--",
             label="true line",
         )
 
-    ax.set_title(title)
-    ax.set_xlabel("x0")
-    ax.set_ylabel("y")
-    ax.legend(loc="best")
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
+    axes.set_title(title)
+    axes.set_xlabel("x0")
+    axes.set_ylabel("y")
+    axes.legend(loc="best")
+    axes.grid(True, alpha=0.3)
+    figure.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=150)
-    plt.close(fig)
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
 
 
 def plot_loss(history: list[float], path: Path) -> None:
     """MSE vs epoch မျဉ်းကွေး — ဆင်းသင့်၊ ထို့နောက် ပြန့်သင့်။"""
-    fig, ax = plt.subplots(figsize=(6, 4))
-    epochs = list(range(1, len(history) + 1))
-    ax.plot(epochs, history, marker="o", markersize=3, linewidth=1.5)
-    ax.set_title("MSE over epochs")
-    ax.set_xlabel("epoch")
-    ax.set_ylabel("MSE")
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
+    figure, axes = plt.subplots(figsize=(6, 4))
+    epoch_numbers = list(range(1, len(history) + 1))
+    axes.plot(epoch_numbers, history, marker="o", markersize=3, linewidth=1.5)
+    axes.set_title("MSE over epochs")
+    axes.set_xlabel("epoch")
+    axes.set_ylabel("MSE")
+    axes.grid(True, alpha=0.3)
+    figure.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=150)
-    plt.close(fig)
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
 
 
 def plot_residuals(
@@ -84,17 +95,22 @@ def plot_residuals(
     predictions: list[float],
     path: Path,
 ) -> None:
-    """Residuals (y − ŷ) vs ŷ — ကျပန်းပျံ့သင့်၊ ပုံစံရှိရင် မော်ဒယ် မလုံလောက်။"""
-    residuals = [targets[i] - predictions[i] for i in range(len(targets))]
+    """Residuals (target − prediction) vs prediction — ကျပန်းပျံ့သင့်။"""
+    residuals = [
+        targets[sample_index] - predictions[sample_index]
+        for sample_index in range(len(targets))
+    ]
 
-    fig, ax = plt.subplots(figsize=(6, 4))
-    ax.scatter(predictions, residuals, s=22, alpha=0.7, linewidths=0, c="#7c3aed")
-    ax.axhline(0.0, color="black", linewidth=1.0, linestyle="--")  # အမှား = 0 မျဉ်း
-    ax.set_title("Residuals vs predicted")
-    ax.set_xlabel("predicted ŷ")
-    ax.set_ylabel("residual y − ŷ")
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
+    figure, axes = plt.subplots(figsize=(6, 4))
+    axes.scatter(
+        predictions, residuals, s=22, alpha=0.7, linewidths=0, c="#7c3aed"
+    )
+    axes.axhline(0.0, color="black", linewidth=1.0, linestyle="--")  # အမှား = 0 မျဉ်း
+    axes.set_title("Residuals vs predicted")
+    axes.set_xlabel("predicted ŷ")
+    axes.set_ylabel("residual y − ŷ")
+    axes.grid(True, alpha=0.3)
+    figure.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=150)
-    plt.close(fig)
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
